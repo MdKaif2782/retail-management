@@ -19,6 +19,8 @@ import {
   Receipt,
   BarChart3,
   LogOut,
+  Menu,
+  X,
 } from "lucide-react"
 
 const adminNavigation = [
@@ -107,11 +109,35 @@ const staffNavigation = [
   },
 ]
 
-export function AdminSidebar() {
+interface AdminSidebarProps {
+  className?: string
+}
+
+export function AdminSidebar({ className }: AdminSidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [userRole, setUserRole] = useState<string>("")
   const [username, setUsername] = useState<string>("")
+  const [isOpen, setIsOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+
+  // Detect mobile screen
+  useEffect(() => {
+    const checkScreenSize = () => {
+      const mobile = window.innerWidth < 768
+      setIsMobile(mobile)
+      // On desktop, sidebar is always open by default
+      if (!mobile) {
+        setIsOpen(true)
+      } else {
+        setIsOpen(false)
+      }
+    }
+
+    checkScreenSize()
+    window.addEventListener("resize", checkScreenSize)
+    return () => window.removeEventListener("resize", checkScreenSize)
+  }, [])
 
   useEffect(() => {
     const role = localStorage.getItem("userRole") || ""
@@ -119,11 +145,17 @@ export function AdminSidebar() {
     setUserRole(role)
     setUsername(user)
 
-    // Redirect to login if no role
     if (!role) {
       router.push("/login")
     }
   }, [router])
+
+  // Auto-close sidebar on mobile when route changes
+  useEffect(() => {
+    if (isMobile) {
+      setIsOpen(false)
+    }
+  }, [pathname, isMobile])
 
   const handleLogout = () => {
     localStorage.removeItem("userRole")
@@ -131,38 +163,84 @@ export function AdminSidebar() {
     router.push("/login")
   }
 
+  const toggleSidebar = () => {
+    setIsOpen(!isOpen)
+  }
+
   const navigation = userRole === "admin" ? adminNavigation : staffNavigation
 
   return (
-    <div className="w-64 bg-card border-r border-border flex flex-col">
-      <div className="p-6">
-        <h1 className="text-xl font-bold text-foreground">{userRole === "admin" ? "Admin Panel" : "Staff Panel"}</h1>
-        <p className="text-sm text-muted-foreground">Welcome, {username}</p>
-      </div>
+    <>
+      {/* Mobile Overlay */}
+      {isOpen && isMobile && (
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
 
-      <nav className="flex-1 px-4 space-y-2">
-        {navigation.map((item) => {
-          const isActive = pathname === item.href
-          return (
-            <Link key={item.name} href={item.href}>
-              <Button
-                variant={isActive ? "secondary" : "ghost"}
-                className={cn("w-full justify-start", isActive && "bg-secondary")}
-              >
-                <item.icon className="mr-3 h-4 w-4" />
-                {item.name}
-              </Button>
-            </Link>
-          )
-        })}
-      </nav>
+      {/* Mobile Toggle Button */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className={cn(
+          "fixed top-4 left-4 z-50 md:hidden",
+          "bg-background border border-border"
+        )}
+        onClick={toggleSidebar}
+      >
+        {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </Button>
 
-      <div className="p-4 border-t border-border">
-        <Button variant="ghost" className="w-full justify-start text-muted-foreground" onClick={handleLogout}>
-          <LogOut className="mr-3 h-4 w-4" />
-          Logout
-        </Button>
+      {/* Sidebar */}
+      <div
+        className={cn(
+          "flex flex-col bg-card border-r border-border",
+          "fixed md:relative inset-y-0 left-0 z-40",
+          "w-64 transform transition-transform duration-300 ease-in-out",
+          "md:translate-x-0",
+          isOpen ? "translate-x-0" : "-translate-x-full",
+          className
+        )}
+      >
+        <div className="p-6 border-b border-border">
+          <h1 className="text-xl font-bold text-foreground">
+            {userRole === "admin" ? "Admin Panel" : "Staff Panel"}
+          </h1>
+          <p className="text-sm text-muted-foreground">Welcome, {username}</p>
+        </div>
+
+        <nav className="flex-1 px-4 py-4 space-y-2 overflow-y-auto">
+          {navigation.map((item) => {
+            const isActive = pathname === item.href
+            return (
+              <Link key={item.name} href={item.href} onClick={() => isMobile && setIsOpen(false)}>
+                <Button
+                  variant={isActive ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start transition-colors",
+                    isActive && "bg-secondary font-medium"
+                  )}
+                >
+                  <item.icon className="mr-3 h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">{item.name}</span>
+                </Button>
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-border">
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start text-muted-foreground"
+            onClick={handleLogout}
+          >
+            <LogOut className="mr-3 h-4 w-4 flex-shrink-0" />
+            <span className="truncate">Logout</span>
+          </Button>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
